@@ -93,3 +93,29 @@ def test_infinite_coordinate():
 
     label_path.unlink()
 
+def test_bbox_within_boundary_epsilon(tmp_path):
+    label_path = tmp_path / "label.txt"
+
+    label_path.write_text(
+        "1 0.983325 0.5 0.033351 0.2",
+        encoding="utf-8"
+    )
+
+    errors = validate_label_file(label_path, 11)
+
+    assert errors == []
+
+def test_bbox_outside_boundary_epsilon(tmp_path):
+    label_path = tmp_path / "label.txt"
+
+    label_path.write_text(
+        "1 0.983325 0.5 0.04 0.2",
+        encoding="utf-8"
+    )
+
+    errors = validate_label_file(label_path, 11)
+
+    assert any(
+        "bounding box exceeds image width" in error
+        for error in errors
+    )

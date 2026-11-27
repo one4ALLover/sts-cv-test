@@ -3,14 +3,14 @@ import math
 
 from PIL import Image
 
+BOUNDARY_EPSILON = 1e-6
+
 def validate_image(image_path: Path) -> list[str]:
     errors = []
 
     try:
         with Image.open(image_path) as image:
             image.load()
-
-        with Image.open(image_path) as image:
             width, height = image.size
 
             if width <= 0 or height <= 0:
@@ -29,6 +29,9 @@ def validate_label_file(label_path: Path, num_classes: int) -> list[str]:
 
     for line_number, line in enumerate(lines, start=1):
         values = line.strip().split()
+
+        if not values:
+            continue
 
         if len(values) != 5:
             errors.append(f"Line {line_number}: expected 5 values")
@@ -56,14 +59,23 @@ def validate_label_file(label_path: Path, num_classes: int) -> list[str]:
         if width <= 0 or height <= 0:
             errors.append(f"Line {line_number}: width and height must be positive")
 
-        if x_center - width / 2 < 0 or x_center + width / 2 > 1:
-            errors.append(f"Line {line_number}: bounding box exceeds image width")
+        x_min = x_center - width / 2
+        x_max = x_center + width / 2
 
-        if y_center - height / 2 < 0 or y_center + height / 2 > 1:
-            errors.append(f"Line {line_number}: bounding box exceeds image height")
+        y_min = y_center - height / 2
+        y_max = y_center + height / 2
 
-        if not values:
-            continue
+        if x_min < -BOUNDARY_EPSILON or x_max > 1 + BOUNDARY_EPSILON:
+            errors.append(
+                f"Line {line_number}: bounding box exceeds image width "
+                f"(x_min={x_min:.10f}, x_max={x_max:.10f})"
+            )
+
+        if y_min < -BOUNDARY_EPSILON or y_max > 1 + BOUNDARY_EPSILON:
+            errors.append(
+                f"Line {line_number}: bounding box exceeds image height "
+                f"(y_min={y_min:.10f}, y_max={y_max:.10f})"
+            )
 
     return errors
 

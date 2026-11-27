@@ -1,0 +1,53 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+
+# Machine Learning weights
+*.pt
+*.pth
+*.onnx
+
+# Generated experiment logs
+runs/*
+!runs/.gitkeep
+
+# Generated dataset
+data/processed/*
+!data/processed/.gitkeep
+
+# Temporary files
+*.log
+.DS_Store
+Thumbs.db
+
+# Pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Python build artifacts
+*.egg-info/
+build/
+dist/
+
+# Generated reports
+reports/*
+!reports/.gitkeep
+!reports/samples/
+reports/samples/*
+!reports/samples/.gitkeep
