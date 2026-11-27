@@ -51,3 +51,7 @@ reports/*
 !reports/samples/
 reports/samples/*
 !reports/samples/.gitkeep
+
+# Intermediate datasets
+data/raw/*
+!data/raw/.gitkeep

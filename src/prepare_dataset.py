@@ -8,7 +8,10 @@ def main():
     dataset_dir = Path("test_data/traffic_v5_mini")
 
     images_dir = dataset_dir / "images"
-    labels_dir = dataset_dir / "labels"
+    labels_dir = Path(
+    "test_data/traffic_v5_corrected/labels"
+    )
+    
     classes_path = dataset_dir / "classes.txt"
 
     classes = classes_path.read_text(
