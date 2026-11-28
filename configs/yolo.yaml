@@ -1,0 +1,16 @@
+model: yolo11n.pt
+
+epochs: 3
+imgsz: 640
+batch: 2
+
+device: cpu
+workers: 0
+seed: 42
+deterministic: true
+
+project: runs
+name: traffic_experiment
+
+plots: true
+save: true
