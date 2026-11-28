@@ -9,6 +9,109 @@ import random
 
 from collections import Counter
 
+import shutil
+
+from src.utils import draw_bounding_boxes
+
+import hashlib
+
+def create_manifest(output_dir: Path):
+    lines = []
+
+    files = sorted(
+        path for path in output_dir.rglob("*")
+        if path.is_file()
+        and path.name != ".gitkeep"
+    )
+
+    for path in files:
+        checksum = hashlib.sha256(
+            path.read_bytes()
+        ).hexdigest()
+
+        relative_path = path.relative_to(output_dir)
+
+        lines.append(
+            f"{checksum}  {relative_path.as_posix()}"
+        )
+
+    manifest_path = Path("reports/manifest.sha256")
+
+    manifest_path.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    manifest_path.write_text(
+        "\n".join(lines) + "\n",
+        encoding="utf-8"
+    )
+
+def create_dataset_report(
+    splits: dict[str, list[Path]],
+    labels_dir: Path,
+    classes: list[str],
+    seed: int,
+    best_score: float
+):
+    lines = [
+        "# Dataset report",
+        "",
+        "## Dataset preparation",
+        "",
+        "- All 40 original images were manually reviewed.",
+        "- Missing and incorrect annotations were corrected using CVAT.",
+        "- Corrected annotations passed automated validation.",
+        "- Original dataset was preserved.",
+        "- Related images were grouped before splitting.",
+        f"- Random seed: {seed}",
+        f"- Split score: {best_score}",
+        "",
+        "## Dataset split",
+        "",
+        "| Split | Images | Objects |",
+        "|---|---:|---:|"
+    ]
+
+    statistics = {}
+
+    for split_name, images in splits.items():
+        counts = count_classes(images, labels_dir)
+        statistics[split_name] = counts
+
+        lines.append(
+            f"| {split_name} | {len(images)} | "
+            f"{sum(counts.values())} |"
+        )
+
+    lines.extend([
+        "",
+        "## Class distribution",
+        "",
+        "| Class | Train | Val | Test |",
+        "|---|---:|---:|---:|"
+    ])
+
+    for class_id, class_name in enumerate(classes):
+        lines.append(
+            f"| {class_name} | "
+            f"{statistics['train'][class_id]} | "
+            f"{statistics['val'][class_id]} | "
+            f"{statistics['test'][class_id]} |"
+        )
+
+    report_path = Path("reports/dataset_report.md")
+
+    report_path.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    report_path.write_text(
+        "\n".join(lines) + "\n",
+        encoding="utf-8"
+    )
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description="Prepare and validate YOLO dataset"
@@ -232,6 +335,53 @@ def find_best_split(
 
     return best_splits, best_score
 
+def save_dataset(
+    splits: dict[str, list[Path]],
+    labels_dir: Path,
+    output_dir: Path
+):
+    for directory in ("images", "labels"):
+        path = output_dir / directory
+
+        if path.exists():
+            shutil.rmtree(path)
+    
+    for split_name, images in splits.items():
+
+        output_images = output_dir / "images" / split_name
+        output_labels = output_dir / "labels" / split_name
+
+        output_images.mkdir(parents=True, exist_ok=True)
+        output_labels.mkdir(parents=True, exist_ok=True)
+
+        for image in images:
+            label = labels_dir / f"{image.stem}.txt"
+
+            shutil.copy2(image, output_images / image.name)
+            shutil.copy2(label, output_labels / label.name)
+
+def create_dataset_yaml(
+    output_dir: Path,
+    classes: list[str]
+):
+    lines = [
+        "train: images/train",
+        "val: images/val",
+        "test: images/test",
+        f"nc: {len(classes)}",
+        "names:"
+    ]
+
+    for class_id, class_name in enumerate(classes):
+        lines.append(f"  {class_id}: {class_name}")
+
+    yaml_path = output_dir / "dataset.yaml"
+
+    yaml_path.write_text(
+        "\n".join(lines) + "\n",
+        encoding="utf-8"
+    )
+
 def main():
     args = parse_args()
 
@@ -334,6 +484,39 @@ def main():
     # Вывод оценки лучшего разделения
     print(f"\nBest split score: {best_score}")
 
+    save_dataset(
+        splits,
+        labels_dir,
+        args.output
+    )
+
+    create_dataset_yaml(
+        args.output,
+        classes
+    )
+
+    print(f"\nDataset saved to: {args.output}")
+
+    for split_name, split_images in splits.items():
+        for image in split_images[:3]:
+
+            draw_bounding_boxes(
+                image_path=image,
+                label_path=labels_dir / f"{image.stem}.txt",
+                classes=classes,
+                output_path=Path("reports/samples")
+                / split_name / image.name
+            )
+
+    create_dataset_report(
+        splits,
+        labels_dir,
+        classes,
+        args.seed,
+        best_score
+    )
+
+    create_manifest(args.output)
 
 if __name__ == "__main__":
     main()

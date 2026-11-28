@@ -55,3 +55,10 @@ reports/samples/*
 # Intermediate datasets
 data/raw/*
 !data/raw/.gitkeep
+
+# Dataset reports
+reports/*
+!reports/dataset_report.md
+!reports/manifest.sha256
+!reports/samples/
+!reports/samples/**
