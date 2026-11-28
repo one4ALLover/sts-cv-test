@@ -79,7 +79,7 @@ def create_dataset_report(
             f"{sum(counts.values())} |"
         )
 
-        lines.extend([
+    lines.extend([
         "",
         "## Original dataset issues",
         "",
@@ -107,6 +107,14 @@ def create_dataset_report(
         "the small dataset size.",
         "- The dataset is intended for demonstrating "
         "the experimental pipeline."
+    ])
+
+    lines.extend([
+        "",
+        "## Class distribution",
+        "",
+        "| Class | Train | Val | Test |",
+        "|---|---:|---:|---:|"
     ])
 
     for class_id, class_name in enumerate(classes):
@@ -511,6 +519,13 @@ def main():
     )
 
     create_manifest(args.output)
+
+    files = sorted(
+        path for path in output_dir.rglob("*")
+        if path.is_file()
+        and path.name != ".gitkeep"
+        and path.suffix != ".cache"
+    )
 
     # Итоговая информация
     print(f"Total images: {len(images)}")

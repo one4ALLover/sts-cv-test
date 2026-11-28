@@ -30,6 +30,7 @@ data/processed/*
 *.log
 .DS_Store
 Thumbs.db
+*.cache
 
 # Pytest
 .pytest_cache/
@@ -48,9 +49,10 @@ dist/
 # Generated reports
 reports/*
 !reports/.gitkeep
+!reports/dataset_report.md
+!reports/manifest.sha256
 !reports/samples/
-reports/samples/*
-!reports/samples/.gitkeep
+!reports/samples/**
 
 # Intermediate datasets
 data/raw/*
