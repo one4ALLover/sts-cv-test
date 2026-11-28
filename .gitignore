@@ -53,6 +53,7 @@ reports/*
 !reports/manifest.sha256
 !reports/samples/
 !reports/samples/**
+!reports/experiment_report.md
 
 # Intermediate datasets
 data/raw/*
