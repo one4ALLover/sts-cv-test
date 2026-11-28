@@ -1,19 +1,14 @@
-from pathlib import Path
-from pprint import pprint
-
-from src.validate_labels import validate_dataset
-
 import argparse
+import hashlib
 import json
 import random
-
-from collections import Counter
-
 import shutil
 
-from src.utils import draw_bounding_boxes
+from collections import Counter
+from pathlib import Path
 
-import hashlib
+from src.utils import draw_bounding_boxes
+from src.validate_labels import validate_dataset
 
 def create_manifest(output_dir: Path):
     lines = []
@@ -84,12 +79,34 @@ def create_dataset_report(
             f"{sum(counts.values())} |"
         )
 
-    lines.extend([
+        lines.extend([
         "",
-        "## Class distribution",
+        "## Original dataset issues",
         "",
-        "| Class | Train | Val | Test |",
-        "|---|---:|---:|---:|"
+        "- Missing annotation files: 10.",
+        "- Invalid bounding boxes: 4.",
+        "- Unknown class ID occurrences: 2.",
+        "- Corrupted images: 0.",
+        "",
+        "## Splitting methodology",
+        "",
+        "Related frames were grouped to reduce the risk of data leakage.",
+        "Groups were assigned to train, validation and test subsets.",
+        "The algorithm evaluated up to 1000 candidate splits.",
+        "Class coverage and target proportions of 70/15/15 "
+        "were used as selection criteria.",
+        "",
+        "## Limitations",
+        "",
+        "- The dataset contains only 40 images.",
+        "- Class distribution is imbalanced.",
+        "- The lorry class is absent from the test subset.",
+        "- The distinction between truck and lorry is not "
+        "explicitly defined in the provided class list.",
+        "- Evaluation metrics may be unstable due to "
+        "the small dataset size.",
+        "- The dataset is intended for demonstrating "
+        "the experimental pipeline."
     ])
 
     for class_id, class_name in enumerate(classes):
@@ -386,11 +403,31 @@ def main():
     args = parse_args()
 
     dataset_dir = args.input
-
     images_dir = dataset_dir / "images"
     labels_dir = args.labels
     classes_path = dataset_dir / "classes.txt"
 
+    # Защита исходных данных от удаления
+    output_dir = args.output.resolve()
+    samples_dir = Path("reports/samples").resolve()
+
+    for destination in (output_dir, samples_dir):
+        for source in (dataset_dir.resolve(), labels_dir.resolve()):
+            if (
+                destination.is_relative_to(source)
+                or source.is_relative_to(destination)
+            ):
+                raise SystemExit(
+                    "Output directory overlaps source dataset"
+                )
+
+    if (
+        output_dir.is_relative_to(samples_dir)
+        or samples_dir.is_relative_to(output_dir)
+    ):
+        raise SystemExit("Output directories overlap")
+
+    # Загрузка классов
     classes = classes_path.read_text(
         encoding="utf-8"
     ).splitlines()
@@ -404,9 +441,15 @@ def main():
         num_classes=num_classes
     )
 
-    pprint(results)
+    for key in (
+        "invalid_images",
+        "invalid_labels",
+        "missing_labels",
+        "unmatched_labels"
+    ):
+        if results[key]:
+            print(f"{key}: {results[key]}")
 
-    # Остановка при обнаружении ошибок
     if any(results[key] for key in (
         "invalid_images",
         "invalid_labels",
@@ -415,7 +458,9 @@ def main():
     )):
         raise SystemExit("Dataset validation failed")
 
-    # Получение списка изображений
+    print("Dataset validation passed")
+
+    # Получение изображений
     supported_formats = {".jpg", ".jpeg", ".png", ".bmp"}
 
     images = sorted(
@@ -424,22 +469,10 @@ def main():
         and path.suffix.lower() in supported_formats
     )
 
-    # Формирование групп изображений
+    # Группировка и разделение датасета
     groups = build_groups(images, args.groups)
+    class_cache = build_class_cache(images, labels_dir)
 
-    print(f"Total images: {len(images)}")
-    print(f"Total groups: {len(groups)}")
-
-    for index, group in enumerate(groups):
-        print(f"Group {index}: {len(group)} images")
-
-    # Создание кэша статистики классов
-    class_cache = build_class_cache(
-        images,
-        labels_dir
-    )
-
-    # Поиск лучшего разделения
     splits, best_score = find_best_split(
         groups,
         class_cache,
@@ -447,67 +480,28 @@ def main():
         seed=args.seed
     )
 
-    # Вывод распределения изображений
-    print("\nDataset split:")
+    # Сохранение датасета
+    save_dataset(splits, labels_dir, args.output)
+    create_dataset_yaml(args.output, classes)
 
-    for split_name, split_images in splits.items():
-        print(f"\n{split_name}: {len(split_images)} images")
+    # Обновление визуализаций
+    for split_name in splits:
+        sample_dir = samples_dir / split_name
 
-        for image in split_images:
-            print(f"  {image.name}")
-
-    # Вывод распределения классов
-    print("\nClass distribution:")
-
-    for split_name, split_images in splits.items():
-        counts = count_classes(split_images, labels_dir)
-
-        print(f"\n{split_name.upper()}:")
-
-        for class_id, class_name in enumerate(classes):
-            print(f"  {class_name}: {counts[class_id]}")
-
-    # Подсчёт представленности классов в группах
-    class_groups = Counter()
-
-    for group in groups:
-        counts = count_classes(group, labels_dir)
-
-        for class_id in counts:
-            class_groups[class_id] += 1
-
-    print("\nClass presence across groups:")
-
-    for class_id, class_name in enumerate(classes):
-        print(f"  {class_name}: {class_groups[class_id]} groups")
-
-    # Вывод оценки лучшего разделения
-    print(f"\nBest split score: {best_score}")
-
-    save_dataset(
-        splits,
-        labels_dir,
-        args.output
-    )
-
-    create_dataset_yaml(
-        args.output,
-        classes
-    )
-
-    print(f"\nDataset saved to: {args.output}")
+        if sample_dir.exists():
+            shutil.rmtree(sample_dir)
 
     for split_name, split_images in splits.items():
         for image in split_images[:3]:
-
             draw_bounding_boxes(
                 image_path=image,
                 label_path=labels_dir / f"{image.stem}.txt",
                 classes=classes,
-                output_path=Path("reports/samples")
+                output_path=samples_dir
                 / split_name / image.name
             )
 
+    # Формирование отчёта и контрольных сумм
     create_dataset_report(
         splits,
         labels_dir,
@@ -517,6 +511,18 @@ def main():
     )
 
     create_manifest(args.output)
+
+    # Итоговая информация
+    print(f"Total images: {len(images)}")
+    print(f"Total groups: {len(groups)}")
+
+    for split_name, split_images in splits.items():
+        print(f"{split_name}: {len(split_images)} images")
+
+    print(f"Best split score: {best_score}")
+    print(f"Dataset saved to: {args.output}")
+    print("Dataset preparation completed successfully")
+
 
 if __name__ == "__main__":
     main()
