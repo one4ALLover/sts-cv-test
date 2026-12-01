@@ -26,6 +26,10 @@ runs/*
 data/processed/*
 !data/processed/.gitkeep
 
+# Intermediate datasets
+data/raw/*
+!data/raw/.gitkeep
+
 # Temporary files
 *.log
 .DS_Store
@@ -48,20 +52,18 @@ dist/
 
 # Generated reports
 reports/*
-!reports/.gitkeep
+
+# Keep dataset reports
 !reports/dataset_report.md
 !reports/manifest.sha256
+
+# Keep sample images
 !reports/samples/
 !reports/samples/**
+
+# Keep experiment analysis
 !reports/experiment_report.md
 
-# Intermediate datasets
-data/raw/*
-!data/raw/.gitkeep
-
-# Dataset reports
-reports/*
-!reports/dataset_report.md
-!reports/manifest.sha256
-!reports/samples/
-!reports/samples/**
+# Keep experiment visualizations
+!reports/visualizations/
+!reports/visualizations/**

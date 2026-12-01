@@ -1,0 +1,23 @@
+{
+    "config": {
+        "model": "yolo11n.pt",
+        "epochs": 3,
+        "imgsz": 640,
+        "batch": 2,
+        "device": "cpu",
+        "workers": 0,
+        "seed": 42,
+        "deterministic": true,
+        "project": "runs",
+        "name": "traffic_experiment",
+        "plots": true,
+        "save": true
+    },
+    "dataset": "data/processed/dataset.yaml",
+    "dataset_version": "0744ed3042aed05e74577396ae4fe3f3f9757ad4b63f364a3150652db83bed0a",
+    "code_version": {
+        "commit": "5e8fa2ba1af81b836350ca0822f520563f8391fb",
+        "dirty": false
+    },
+    "dry_run": false
+}
